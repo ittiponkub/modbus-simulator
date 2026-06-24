@@ -1,0 +1,6 @@
+pymodbus
+pyserial
+fastapi
+uvicorn[standard]
+pydantic
+pywebview

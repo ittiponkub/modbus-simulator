@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modbus Simulator</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <!-- Ambient glow behind glass panels -->
+  <div class="ambient-glow"></div>
+
+  <header class="topbar glass">
+    <div class="topbar-left">
+      <h1 class="logo">Modbus<span class="logo-accent">Sim</span></h1>
+    </div>
+    <div class="topbar-center">
+      <div class="status-badge" id="statusBadge">
+        <span class="status-dot"></span>
+        <span class="status-text">Offline</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="clients-badge" id="clientsBadge" title="Connected clients">0 clients</span>
+      <span class="mode-label" id="modeLabel">SERVER</span>
+      <button class="btn btn-sm" id="btnHelp" title="Help &amp; Reference" style="width:auto;margin-left:8px">?</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar glass">
+      <section class="sidebar-section">
+        <h2 class="sidebar-title">Profile</h2>
+        <div class="profile-row">
+          <select id="profileSelect" class="input" style="flex:1"></select>
+          <button class="btn btn-sm" id="btnProfileSave" title="Save">Save</button>
+          <button class="btn btn-sm" id="btnProfileNew" title="New">+</button>
+          <button class="btn btn-sm btn-danger" id="btnProfileDelete" title="Delete">&times;</button>
+        </div>
+      </section>
+      <section class="sidebar-section">
+        <h2 class="sidebar-title">Connection</h2>
+        <div class="form-group">
+          <label>Mode</label>
+          <select id="cfgMode" class="input">
+            <option value="server">Server / Slave</option>
+            <option value="client">Client / Master</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Transport</label>
+          <select id="cfgTransport" class="input">
+            <option value="tcp">TCP</option>
+            <option value="rtu">RTU (Serial)</option>
+          </select>
+        </div>
+        <div id="serverConfig">
+          <div class="form-group">
+            <label>Interface</label>
+            <input id="cfgInterface" class="input" value="0.0.0.0" />
+          </div>
+          <div class="form-group">
+            <label>TCP Port</label>
+            <input id="cfgPort" type="number" class="input" value="502" />
+          </div>
+          <div class="form-group">
+            <label>Unit ID</label>
+            <input id="cfgUnitId" type="number" class="input" value="1" min="1" max="247" />
+          </div>
+        </div>
+        <div id="clientConfig" style="display:none">
+          <div class="form-group">
+            <label>Target Host</label>
+            <input id="cfgTargetHost" class="input" value="127.0.0.1" />
+          </div>
+          <div class="form-group">
+            <label>Target Port</label>
+            <input id="cfgTargetPort" type="number" class="input" value="502" />
+          </div>
+          <div class="form-group">
+            <label>Device ID</label>
+            <input id="cfgTargetUnitId" type="number" class="input" value="1" min="1" max="247" />
+          </div>
+          <div class="form-row">
+            <div class="form-group form-half">
+              <label>Poll (ms)</label>
+              <input id="cfgPollInterval" type="number" class="input" value="1000" min="100" />
+            </div>
+            <div class="form-group form-half">
+              <label>Timeout (ms)</label>
+              <input id="cfgTimeout" type="number" class="input" value="1000" min="100" />
+            </div>
+          </div>
+        </div>
+        <div id="rtuConfig" style="display:none">
+          <div class="form-group">
+            <label>Serial Port</label>
+            <select id="cfgSerialPort" class="input">
+              <option value="">-- select --</option>
+            </select>
+            <span class="hint" id="rtuHint"></span>
+          </div>
+          <div class="form-row">
+            <div class="form-group form-half">
+              <label>Baud Rate</label>
+              <select id="cfgBaud" class="input">
+                <option value="9600" selected>9600</option>
+                <option value="19200">19200</option>
+                <option value="38400">38400</option>
+                <option value="115200">115200</option>
+              </select>
+            </div>
+            <div class="form-group form-half">
+              <label>Parity</label>
+              <select id="cfgParity" class="input">
+                <option value="N" selected>None</option>
+                <option value="E">Even</option>
+                <option value="O">Odd</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group form-half">
+              <label>Data Bits</label>
+              <select id="cfgDataBits" class="input">
+                <option value="8" selected>8</option>
+                <option value="7">7</option>
+              </select>
+            </div>
+            <div class="form-group form-half">
+              <label>Stop Bits</label>
+              <select id="cfgStopBits" class="input">
+                <option value="1" selected>1</option>
+                <option value="2">2</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="btnApplyConfig">Save Config</button>
+
+        <!-- Start / Stop + TX/RX -->
+        <div class="engine-controls">
+          <div class="form-row" style="margin-top:10px">
+            <button class="btn btn-accent" id="btnStart" style="flex:1">Start</button>
+            <button class="btn btn-danger" id="btnStop" style="flex:1" disabled>Stop</button>
+          </div>
+          <div class="txrx-bar" id="txrxBar">
+            <span class="txrx-item"><span class="txrx-dot tx-dot" id="txDot"></span> TX <span class="txrx-count" id="txCount">0</span></span>
+            <span class="txrx-item"><span class="txrx-dot rx-dot" id="rxDot"></span> RX <span class="txrx-count" id="rxCount">0</span></span>
+            <span class="txrx-state" id="engineState">Stopped</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="sidebar-spacer"></div>
+      <section class="sidebar-section sidebar-bottom">
+        <button class="btn btn-danger" id="btnShutdown">Shutdown App</button>
+      </section>
+    </aside>
+
+    <!-- Main content: register tables -->
+    <main class="main-content">
+      <div class="table-toolbar">
+        <div class="table-tabs">
+          <button class="tab active" data-table="all">All</button>
+          <button class="tab" data-table="coil">Coils</button>
+          <button class="tab" data-table="discrete_input">Discrete Inputs</button>
+          <button class="tab" data-table="input_register">Input Registers</button>
+          <button class="tab" data-table="holding_register">Holding Registers</button>
+        </div>
+        <div class="table-actions">
+          <select class="input" id="uidFilter" style="width:90px">
+            <option value="all">All UIDs</option>
+          </select>
+          <input class="input search-input" id="searchInput" placeholder="Search name..." />
+          <button class="btn btn-sm btn-primary" id="btnOpenTrend" title="Value Trend">Trend</button>
+          <button class="btn btn-sm" id="btnImportCsv" title="Import CSV">Import</button>
+          <button class="btn btn-sm" id="btnExportCsv" title="Export CSV">Export</button>
+          <button class="btn btn-sm btn-accent" id="btnOpenAddPoint" title="Add Point">+ Add</button>
+        </div>
+      </div>
+      <input type="file" id="csvFileInput" accept=".csv" style="display:none" />
+
+      <div class="table-wrapper glass">
+        <table class="reg-table">
+          <thead>
+            <tr>
+              <th class="col-uid">UID</th>
+              <th class="col-addr">Address</th>
+              <th class="col-name">Name</th>
+              <th class="col-type">Type</th>
+              <th class="col-value">Value</th>
+              <th class="col-raw">Raw Registers</th>
+              <th class="col-unit">Unit</th>
+              <th class="col-order">Byte Order</th>
+              <th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="regTableBody">
+            <tr class="empty-row">
+              <td colspan="8">Loading registers...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Communication Log -->
+      <div class="log-panel glass">
+        <div class="log-header">
+          <span class="log-title">Communication Log</span>
+          <div class="log-actions">
+            <button class="btn btn-sm" id="btnPauseLog" title="Pause/Resume">Pause</button>
+            <button class="btn btn-sm" id="btnSaveLog" title="Save as .txt">Save</button>
+            <button class="btn btn-sm" id="btnClearLog" title="Clear">Clear</button>
+          </div>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit modal -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal glass">
+      <h2 class="modal-title">Edit Register</h2>
+      <input type="hidden" id="editIdx" />
+      <div class="form-group">
+        <label>Name</label>
+        <input id="editName" class="input" />
+      </div>
+      <div class="form-group">
+        <label>Value</label>
+        <input id="editValue" class="input" />
+      </div>
+      <div class="form-row">
+        <div class="form-group form-half">
+          <label>Scale</label>
+          <input id="editScale" type="number" class="input" step="any" />
+        </div>
+        <div class="form-group form-half">
+          <label>Offset</label>
+          <input id="editOffset" type="number" class="input" step="any" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Byte Order</label>
+        <select id="editByteOrderCombo" class="input">
+          <option value="big-big">Big-endian — ABCD / ABCDEFGH</option>
+          <option value="little-little">Little-endian — DCBA / HGFEDCBA</option>
+          <option value="big-little">Big-endian byte swap — BADC / BADCFEHG</option>
+          <option value="little-big">Little-endian byte swap — CDAB / GHEFCDAB</option>
+        </select>
+        <span class="hint" style="color:var(--text-muted); margin-top:4px">
+          32-bit / 64-bit. Big-endian (ABCD) = standard Modbus.
+        </span>
+      </div>
+      <div class="random-section">
+        <label class="checkbox-label">
+          <input type="checkbox" id="editSimEnabled" />
+          <span>Value Simulation</span>
+        </label>
+        <div id="editSimFields" style="display:none; margin-top:8px">
+          <div class="form-group">
+            <label>Mode</label>
+            <select id="editSimMode" class="input">
+              <option value="random">Random</option>
+              <option value="ramp">Ramp (linear sweep)</option>
+              <option value="sine">Sine Wave</option>
+              <option value="step">Step (toggle between min/max)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex:1">
+              <label>Min Value</label>
+              <input id="editSimMin" type="number" class="input" value="0" step="any" />
+            </div>
+            <div class="form-group" style="flex:1">
+              <label>Max Value</label>
+              <input id="editSimMax" type="number" class="input" value="100" step="any" />
+            </div>
+            <div class="form-group" style="flex:0.8">
+              <label>Interval (sec)</label>
+              <input id="editSimInterval" type="number" class="input" value="5" min="0.5" step="0.5" />
+            </div>
+          </div>
+          <div class="form-group" id="editSimCycleGroup">
+            <label>Cycle Period (sec) <span class="hint" style="display:inline">&mdash; time for one full ramp/sine cycle</span></label>
+            <input id="editSimCycle" type="number" class="input" value="60" min="1" step="1" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="btnEditCancel">Cancel</button>
+        <button class="btn btn-primary" id="btnEditSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Point modal -->
+  <div class="modal-overlay" id="addModal">
+    <div class="modal glass">
+      <h2 class="modal-title">Add Point</h2>
+      <div class="form-row">
+        <div class="form-group form-half">
+          <label>Table</label>
+          <select id="addTable" class="input">
+            <option value="coil">Coil (0xxxx)</option>
+            <option value="discrete_input">Discrete Input (1xxxx)</option>
+            <option value="input_register">Input Register (3xxxx)</option>
+            <option value="holding_register" selected>Holding Register (4xxxx)</option>
+          </select>
+        </div>
+        <div class="form-group" style="flex:0.5">
+          <label>Unit ID</label>
+          <input id="addUnitId" type="number" class="input" value="1" min="1" max="247" />
+        </div>
+        <div class="form-group form-half">
+          <label>PDU Address</label>
+          <input id="addAddress" type="number" class="input" value="0" min="0" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Name</label>
+        <input id="addName" class="input" placeholder="HR.NewPoint" />
+      </div>
+      <div class="form-row">
+        <div class="form-group form-half">
+          <label>Data Type</label>
+          <select id="addDataType" class="input">
+            <option value="bool">bool</option>
+            <option value="uint16" selected>uint16</option>
+            <option value="int16">int16</option>
+            <option value="uint32">uint32</option>
+            <option value="int32">int32</option>
+            <option value="float32">float32</option>
+            <option value="uint64">uint64</option>
+            <option value="int64">int64</option>
+            <option value="float64">float64</option>
+            <option value="string">string</option>
+          </select>
+        </div>
+        <div class="form-group form-half">
+          <label>Units</label>
+          <input id="addUnits" class="input" placeholder="°C, %, kW..." />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Byte Order</label>
+        <select id="addByteOrderCombo" class="input">
+          <option value="big-big">Big-endian — ABCD / ABCDEFGH</option>
+          <option value="little-little">Little-endian — DCBA / HGFEDCBA</option>
+          <option value="big-little">Big-endian byte swap — BADC / BADCFEHG</option>
+          <option value="little-big">Little-endian byte swap — CDAB / GHEFCDAB</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group form-half">
+          <label>Scale</label>
+          <input id="addScale" type="number" class="input" value="1" step="any" />
+        </div>
+        <div class="form-group form-half">
+          <label>Offset</label>
+          <input id="addOffset" type="number" class="input" value="0" step="any" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Initial Value</label>
+        <input id="addValue" class="input" value="0" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="btnAddCancel">Cancel</button>
+        <button class="btn btn-accent" id="btnAddRegister">Add Point</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import CSV modal -->
+  <div class="modal-overlay" id="importModal">
+    <div class="modal glass">
+      <div class="modal-header">
+        <h2 class="modal-title">Import CSV</h2>
+        <button class="modal-close" id="btnImportClose">&times;</button>
+      </div>
+      <p class="modal-desc">Choose how to handle duplicate points</p>
+      <div class="radio-group">
+        <label class="radio-label">
+          <input type="radio" name="importMode" value="overwrite" checked />
+          <div>
+            <span class="radio-title">Overwrite</span>
+            <span class="radio-desc">Update duplicates, add new, keep existing points not in CSV</span>
+          </div>
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="importMode" value="skip" />
+          <div>
+            <span class="radio-title">Skip duplicates</span>
+            <span class="radio-desc">Add new points only, skip existing ones</span>
+          </div>
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="importMode" value="replace" />
+          <div>
+            <span class="radio-title">Replace All</span>
+            <span class="radio-desc" style="color:var(--red)">Delete all existing points and import from CSV only</span>
+          </div>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="btnImportCancel">Cancel</button>
+        <button class="btn btn-accent" id="btnImportConfirm">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm dialog modal -->
+  <div class="modal-overlay" id="confirmModal">
+    <div class="modal glass modal-sm">
+      <h2 class="modal-title" id="confirmTitle">Confirm</h2>
+      <p class="modal-desc" id="confirmMessage">Are you sure?</p>
+      <div class="modal-actions">
+        <button class="btn" id="btnConfirmNo">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmYes">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trend modal -->
+  <div class="modal-overlay" id="trendModal">
+    <div class="modal glass modal-trend">
+      <div class="modal-header">
+        <h2 class="modal-title">Value Trend</h2>
+        <button class="modal-close" id="btnTrendClose">&times;</button>
+      </div>
+      <div class="trend-toolbar">
+        <select id="trendAddSelect" class="input" style="width:200px">
+          <option value="">+ Add register...</option>
+        </select>
+        <div class="trend-yaxis">
+          <label><input type="checkbox" id="trendAutoY" checked /> Auto Y</label>
+          <input id="trendYMin" type="number" class="input" style="width:70px" placeholder="Min" disabled />
+          <input id="trendYMax" type="number" class="input" style="width:70px" placeholder="Max" disabled />
+        </div>
+        <button class="btn btn-sm" id="btnTrendPause">Pause</button>
+        <button class="btn btn-sm" id="btnTrendResetZoom" style="display:none">Reset Zoom</button>
+        <button class="btn btn-sm" id="btnTrendClear">Clear All</button>
+      </div>
+      <div class="trend-charts">
+        <div class="trend-analog-section">
+          <div class="trend-chart-label">Analog</div>
+          <canvas id="trendAnalogCanvas" height="270"></canvas>
+        </div>
+        <div class="trend-bool-section">
+          <div class="trend-chart-label">Digital</div>
+          <canvas id="trendBoolCanvas" height="80"></canvas>
+        </div>
+      </div>
+      <div class="trend-tooltip" id="trendTooltip" style="display:none"></div>
+      <div class="trend-legend" id="trendLegend"></div>
+    </div>
+  </div>
+
+  <!-- New Profile modal -->
+  <div class="modal-overlay" id="newProfileModal">
+    <div class="modal glass modal-sm">
+      <h2 class="modal-title">New Profile</h2>
+      <div class="form-group">
+        <label>Profile Name</label>
+        <input id="newProfileName" class="input" placeholder="My Chiller" />
+      </div>
+      <div class="form-group">
+        <label>Template</label>
+        <select id="newProfilePreset" class="input">
+          <option value="">Empty (Default registers)</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="btnNewProfileCancel">Cancel</button>
+        <button class="btn btn-accent" id="btnNewProfileCreate">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help modal -->
+  <div class="modal-overlay" id="helpModal">
+    <div class="modal glass modal-help">
+      <div class="modal-header">
+        <h2 class="modal-title">Help &amp; Reference</h2>
+        <button class="modal-close" id="btnHelpClose">&times;</button>
+      </div>
+      <div class="help-tabs">
+        <button class="help-tab active" data-help="quickstart">Quick Start</button>
+        <button class="help-tab" data-help="ui">UI Guide</button>
+        <button class="help-tab" data-help="protocol">Modbus Protocol</button>
+        <button class="help-tab" data-help="datatypes">Data Types</button>
+        <button class="help-tab" data-help="byteorder">Byte Order</button>
+        <button class="help-tab" data-help="fccodes">Function Codes</button>
+        <button class="help-tab" data-help="troubleshoot">Troubleshooting</button>
+      </div>
+      <div class="help-body" id="helpBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
